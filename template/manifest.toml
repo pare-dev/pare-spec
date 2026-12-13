@@ -1,0 +1,56 @@
+spec_version = "0.1.0"
+default_org = "pare-dev"
+
+# Exact paths mirrored two-way between template/managed/ and child repos
+managed_files = [
+  "LICENSE",
+  "CONTRIBUTING.md",
+  "docs/SPEC-CONTRACT.md",
+  ".github/FUNDING.yml",
+  ".github/ISSUE_TEMPLATE/rule-proposal.yml",
+  ".github/ISSUE_TEMPLATE/false-positive.yml",
+]
+
+# Stamped once on `init` (not overwritten on `mirror`)
+scaffold_files = [
+  "README.md.tmpl",
+  "CHANGELOG.md.tmpl",
+  "pare.toml.tmpl",
+  "tests/conformance/README.md.tmpl",
+]
+
+[languages.python]
+tool = "pare-py"
+label = "Python"
+capabilities = ["dag", "dedup", "hygiene", "coverage"]
+comment_prefix = "#"
+
+[languages.lean]
+tool = "pare-lean"
+label = "Lean 4"
+capabilities = ["dag", "dedup", "hygiene", "autofix"]
+comment_prefix = "--"
+
+[languages.go]
+tool = "pare-go"
+label = "Go"
+capabilities = ["dag", "dedup", "hygiene", "coverage"]
+comment_prefix = "//"
+
+[languages.rust]
+tool = "pare-rs"
+label = "Rust"
+capabilities = ["dag", "dedup", "hygiene", "coverage"]
+comment_prefix = "//"
+
+[languages.typescript]
+tool = "pare-ts"
+label = "TypeScript"
+capabilities = ["dag", "dedup", "hygiene", "coverage"]
+comment_prefix = "//"
+
+[languages.sql]
+tool = "pare-sql"
+label = "SQL"
+capabilities = ["dag", "dedup", "hygiene"]
+comment_prefix = "--"

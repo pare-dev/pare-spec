@@ -1,0 +1,25 @@
+# ${tool}
+
+Deterministic, zero-config structural hygiene for **${label}**—part of the [`pare`](https://github.com/${org}/pare-spec) tool family.
+
+- **Spec Contract:** See [`docs/SPEC-CONTRACT.md`](docs/SPEC-CONTRACT.md) and [`pare-spec`](https://github.com/${org}/pare-spec).
+- **Capabilities:** `${capabilities_csv}`
+
+## Quick Start (Zero Config)
+
+\`\`\`bash
+${tool} check
+\`\`\`
+
+## Inline Suppressions
+
+\`\`\`text
+${comment_prefix} pare: ignore dedup/similar-signature -- distinct domain operation
+\`\```
+
+- Silencing **without** `-- <reason>` emits a **Strong Warning**.
+- Silencing **with** `-- <reason>` emits a **Weak Warning** with your rationale attached so debt is never silently buried.
+
+## License
+
+MIT — see [`LICENSE`](LICENSE).

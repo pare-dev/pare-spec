@@ -1,0 +1,49 @@
+# Objectives Draft (v0.1 — Intentionally Provisional)
+
+Everything below is a **working hypothesis**. Candidate rules, default thresholds, and secondary CLI surfaces will evolve empirically as `pare-py` and `pare-lean` are benchmarked on real repositories.
+
+## 1. Candidate Problem Domains
+
+### Area A: Dependency Topology (`dag/*`)
+* `[seed]` `dag/import-cycle` — Runtime/compile-time import cycles ignoring type-only guards (`TYPE_CHECKING`, etc.).
+* `[candidate]` `dag/layer-violation` & `dag/import-budget` — Layer boundary contracts and transitive import caps.
+* *Open questions:* Relative import & re-export edge cases across ecosystems; default vs. opt-in budgets.
+
+### Area B: Cross-Unit Structural Deduplication (`dedup/*`)
+* `[seed]` `dedup/exact-ast-clone` — Exact identifier/universe-normalized body or type clones above a statement floor.
+* `[seed]` `dedup/similar-signature` — High symbol-name similarity + high parameter-set Jaccard (excluding `self`/`cls`).
+* `[seed]` `dedup/duplicate-symbol` — Exact module-level free-function name collisions (scoped via AST parent, not column offset).
+* `[candidate]` `dedup/near-ast-clone` — Subtree k-gram AST Jaccard via pluggable `FeatureExtractor`s.
+* `[candidate]` `dedup/module-similarity` — Cross-module structural/tactic n-gram overlap.
+* **Trait / Protocol / Interface Scanning & Burst Circuit-Breaker:**
+  * Do **not** blindly exempt trait/protocol/OOP methods from scanning—real duplicated logic across implementations still matters (and hints should lean into native defaults/mixins/traits).
+  * Enforce a **burst circuit-breaker** (`burst_threshold`, e.g., `10`): if any single class hierarchy, trait family, or rule exceeds the burst cap, collapse it into one summary **warning** instead of exploding, and print the exact CLI flag / config key (`--dedup-methods=...` / `method_mode = ...`) so users pick the right mode intentionally.
+
+### Area C: Test & Proof Integrity (`hygiene/*`)
+* `[seed]` `hygiene/assertionless-test` — Zero recognized assertions. Must index native primitives (`assert`, `unittest` `self.assert*`, `pytest.raises`), project-local helper calls (`assert_*`, `verify_*`, `check_*`, `extra_assert_calls`), and `conftest.py` fixtures before flagging.
+* `[seed]` `hygiene/tautological-check` — `assert True`, `x == x`, or vacuous Lean `False`-hypothesis / `True`-goal theorem signatures.
+* `[seed]` `hygiene/untargeted-test` — Test files never referencing the target package (accounting for fixture-injected targets).
+* `[seed]` `hygiene/tracker-test-name` — Scratch/phase/cluster test names (`test_c1_*`, `test_phase_*`).
+* `[candidate]` `hygiene/ad-hoc-bypass` — Strong warning on bare/unexplained flagship bypasses (`# type: ignore`, `# noqa`, `@ts-ignore`, `#[allow(clippy::all)]`); weak warning (with reason) on documented ones.
+* `[candidate]` Deterministic AI smells (mock-dominated assertions, backward-slice dead setup, phantom pass-through wrappers).
+
+### Area D: Platform-Aware Coverage Governance (`coverage/*` — Optional Capability)
+* `[seed]` `coverage/project-floor` & `coverage/file-floor` — Static AST evaluation of platform guards (`sys.platform`, `os.name`, `platform.system()` in Python; `//go:build` in Go; `#[cfg(target_os)]` in Rust; `process.platform` in TS) to mask inactive host branches against coverage artifacts. Cleanly omitted in `pare-lean` and `pare-sql`.
+
+### Area E: Verification-Gated Auto-Compression (`autofix` — Optional Capability)
+* `[candidate]` `lean/dead-have`, `lean/unused-obtain-var`, `lean/noop-tactic`, `lean/unused-simp-arg`, `lean/collapsible-block` gated by isolated single-declaration kernel re-elaboration.
+
+### Area F: Language-Native Extensions (`<lang>/*`)
+* **Python seeds (`python/*`):**
+  * `[seed]` `python/global-os-name-monkeypatch`
+  * `[seed]` `python/killpg-without-create`
+  * `[seed]` `python/unstubbed-termios-tty`
+  * `[seed]` `python/invalid-dunder-all` (static AST export check)
+* **Lean candidates (`lean/*`):**
+  * `[candidate]` `lean/silenced-non-validity` (`sorryAx`/custom axioms, signature `False`, `True` goals) + Area E compression rules.
+
+## 2. AI-Agent Acceleration (Exploratory)
+
+Because the engine already computes the module DAG, symbol table, and test-to-source import graph:
+* `[candidate]` Impacted-test discovery (`affected`) and structural symbol/DAG indexing (`map`) to speed up agent test navigation and prevent helper hallucination. *(Exact boundary between `check` and standalone subcommands remains open to empirical refinement.)*
+* `[candidate]` Bundled agent skill (`SKILL.md`, built from `SKILL.base.md` + language overlay, installable via `pare-<lang> skill install`).

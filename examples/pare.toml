@@ -1,0 +1,78 @@
+version = 1
+
+[project]
+include = ["src", "tests"]
+exclude = ["**/fixtures/**", "**/generated/**"]
+preset = "default"                   # "default" | "strict"
+baseline = ".pare-baseline.json"
+
+# Governance Locks (IMMUTABLE from inline `/// pare` metadata blocks)
+[governance]
+inline_config = "allow"              # "allow" | "warn" | "forbid"
+forbid_inline_suppressions = false
+require_suppression_reason = false   # false -> unreasoned ignore is Strong Warning; true -> Error
+
+[rules.dag]
+import-cycle = "error"
+layer-violation = "error"
+import-budget = "warn"
+max_transitive_imports = 25
+
+[rules.dedup]
+exact-ast-clone = "error"
+near-ast-clone = "warn"
+similar-signature = "warn"
+duplicate-symbol = "warn"
+min_statements = 8
+jaccard_threshold = 0.85
+name_similarity_threshold = 0.80
+param_jaccard_threshold = 0.75
+method_mode = "scan"                 # "scan" | "ignore-overrides" | "off"
+burst_threshold = 10                 # Circuit-breaker cap per class/module
+
+[rules.hygiene]
+assertionless-test = "error"
+tautological-check = "error"
+untargeted-test = "warn"
+tracker-test-name = "warn"
+ad-hoc-bypass = "warn"
+forbidden_name_patterns = ["^test_(?:c\\d+_|cluster_|phase_)"]
+extra_assert_calls = []
+
+[rules.coverage]                     # Consumed by py/go/rs/ts; silently ignored by lean/sql
+project-floor = "error"
+file-floor = "warn"
+project_min = 80.0
+file_min = 75.0
+groups = { core = 90.0, cli = 65.0 }
+
+[languages.python.rules.dag]
+ignore_guards = ["TYPE_CHECKING"]
+
+[languages.python.ext]
+global-os-name-monkeypatch = "error"
+killpg-without-create = "error"
+unstubbed-termios-tty = "warn"
+invalid-dunder-all = "error"
+
+[languages.lean.ext]
+silenced-non-validity = "error"
+dead-have = "warn"
+unused-obtain-var = "warn"
+noop-tactic = "warn"
+unused-simp-arg = "warn"
+collapsible-block = "warn"
+allow_axioms = ["propext", "Classical.choice", "Quot.sound"]
+max_probe_heartbeats = 20000
+
+[languages.go.ext]
+# Reserved for Go-native deterministic extensions
+
+[languages.rust.ext]
+# Reserved for Rust-native deterministic extensions
+
+[languages.typescript.ext]
+# Reserved for TypeScript-native deterministic extensions
+
+[languages.sql.ext]
+# Reserved for SQL-native deterministic extensions

@@ -1,0 +1,11 @@
+## Python (`pare-py`) Workflow
+- **Zero-config run:** `pare-py check --format json`
+- **Targeted test navigation:** `pytest $(pare-py affected src/pkg/foo.py)`
+- **Symbol & DAG map:** `pare-py map --symbols --format json`
+- **Coverage gate:** Consumes `coverage.json` automatically if present, masking inactive `sys.platform` / `os.name` / `platform.system()` branches.
+- **Python-native rules (`python/*`):**
+  - Prefer scoped `patch("os.name", ...)` over global `monkeypatch.setattr("os.name", ...)`.
+  - Always pass `create=True` to `patch("os.killpg", ...)` for Windows parity.
+  - Guard `termios` / `tty` test usage with `sys.modules` stubs or `sys.platform` checks.
+  - Keep `__all__` exports synchronized with statically defined symbols.
+- **Inline syntax:** `# pare: ignore <rule-id> -- <reason>` and `# /// pare` ... `# ///`.
