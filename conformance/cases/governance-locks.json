@@ -1,0 +1,46 @@
+{
+  "suite": "governance-locks",
+  "spec_version": "0.1",
+  "cases": [
+    {
+      "id": "inline-cannot-relax-require-suppression-reason",
+      "repo_config": {
+        "governance": {
+          "inline_config": "allow",
+          "require_suppression_reason": true
+        }
+      },
+      "inline_metadata_block": "[governance]\nrequire_suppression_reason = false\n",
+      "directive": "pare: ignore dedup/similar-signature",
+      "expected_severity": "error",
+      "expected_strength": "hard",
+      "expected_exit_code": 1
+    },
+    {
+      "id": "inline-cannot-relax-forbid-inline-suppressions",
+      "repo_config": {
+        "governance": {
+          "inline_config": "allow",
+          "forbid_inline_suppressions": true
+        }
+      },
+      "inline_metadata_block": "[governance]\nforbid_inline_suppressions = false\n",
+      "directive": "pare: ignore hygiene/tracker-test-name -- intentional phase test",
+      "expected_severity": "error",
+      "expected_strength": "hard",
+      "expected_exit_code": 1
+    },
+    {
+      "id": "inline-can-override-non-governance-rule",
+      "repo_config": {
+        "governance": { "inline_config": "allow" },
+        "rules": { "dedup": { "similar-signature": "error" } }
+      },
+      "inline_metadata_block": "[rules.dedup]\nsimilar-signature = \"warn\"\n",
+      "directive": null,
+      "expected_severity": "warning",
+      "expected_strength": "strong",
+      "expected_exit_code": 0
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+name: Spec CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  validate-spec:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate JSON schemas, conformance fixtures, and sync script
+        run: |
+          python3 - <<'PY'
+          import json, tomllib
+          from pathlib import Path
+
+          root = Path(".")
+          for p in [*root.glob("schemas/*.json"), *root.glob("conformance/cases/*.json")]:
+              json.loads(p.read_text(encoding="utf-8"))
+              print(f"OK JSON: {p}")
+
+          manifest = tomllib.loads((root / "template/manifest.toml").read_text(encoding="utf-8"))
+          for rel in manifest["managed_files"]:
+              src = (root / "LICENSE") if rel == "LICENSE" else (root / "template/managed" / rel)
+              assert src.is_file(), f"Missing managed file: {src}"
+          for tmpl in manifest["scaffold_files"]:
+              src = root / "template/scaffold" / tmpl
+              assert src.is_file(), f"Missing scaffold file: {src}"
+          for lang in manifest["languages"]:
+              ov = root / "skills/overlays" / f"{lang}.md"
+              assert ov.is_file(), f"Missing overlay: {ov}"
+          print("OK manifest & skill overlays")
+          PY
+          python3 tools/sync_template.py init python /tmp/pare-py-smoke --dry-run

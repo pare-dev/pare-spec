@@ -1,0 +1,56 @@
+{
+  "suite": "suppression-visibility",
+  "spec_version": "0.1",
+  "cases": [
+    {
+      "id": "unreasoned-suppression-emits-strong-warning",
+      "require_suppression_reason": false,
+      "directive": "pare: ignore dedup/near-ast-clone",
+      "expected": {
+        "suppressed": true,
+        "suppression_reason": null,
+        "severity": "warning",
+        "strength": "strong",
+        "exit_code": 0,
+        "exit_code_with_fail_on_warn": 1
+      }
+    },
+    {
+      "id": "blank-reason-treated-as-unreasoned",
+      "require_suppression_reason": false,
+      "directive": "pare: ignore dedup/near-ast-clone --    ",
+      "expected": {
+        "suppressed": true,
+        "suppression_reason": null,
+        "severity": "warning",
+        "strength": "strong",
+        "exit_code": 0
+      }
+    },
+    {
+      "id": "reasoned-suppression-emits-weak-warning",
+      "require_suppression_reason": true,
+      "directive": "pare: ignore dedup/near-ast-clone -- intentionally mirrors wire protocol v1/v2",
+      "expected": {
+        "suppressed": true,
+        "suppression_reason": "intentionally mirrors wire protocol v1/v2",
+        "severity": "note",
+        "strength": "weak",
+        "exit_code": 0
+      }
+    },
+    {
+      "id": "wildcard-namespace-suppression-matches",
+      "require_suppression_reason": false,
+      "rule_id": "python/unstubbed-termios-tty",
+      "directive": "pare: file-ignore python/* -- posix-only pty integration suite",
+      "expected": {
+        "suppressed": true,
+        "suppression_reason": "posix-only pty integration suite",
+        "severity": "note",
+        "strength": "weak",
+        "exit_code": 0
+      }
+    }
+  ]
+}

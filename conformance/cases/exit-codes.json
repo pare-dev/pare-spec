@@ -1,0 +1,46 @@
+{
+  "suite": "exit-codes",
+  "spec_version": "0.1",
+  "cases": [
+    {
+      "id": "clean-repo-exits-zero",
+      "errors": 0,
+      "strong_warnings": 0,
+      "weak_warnings": 0,
+      "flags": [],
+      "expected_exit_code": 0
+    },
+    {
+      "id": "strong-warnings-without-fail-on-warn-exits-zero",
+      "errors": 0,
+      "strong_warnings": 2,
+      "weak_warnings": 1,
+      "flags": [],
+      "expected_exit_code": 0
+    },
+    {
+      "id": "strong-warnings-with-fail-on-warn-exits-one",
+      "errors": 0,
+      "strong_warnings": 1,
+      "weak_warnings": 0,
+      "flags": ["--fail-on-warn"],
+      "expected_exit_code": 1
+    },
+    {
+      "id": "policy-error-exits-one",
+      "errors": 1,
+      "strong_warnings": 0,
+      "weak_warnings": 0,
+      "flags": [],
+      "expected_exit_code": 1
+    },
+    {
+      "id": "invalid-config-or-unknown-flag-exits-two",
+      "errors": 0,
+      "strong_warnings": 0,
+      "weak_warnings": 0,
+      "flags": ["--nonexistent-flag"],
+      "expected_exit_code": 2
+    }
+  ]
+}

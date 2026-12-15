@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/pare-dev/pare-spec/schemas/pare-report.schema.json",
+  "title": "pare Diagnostic Report Envelope (v0.1)",
+  "type": "object",
+  "required": ["schema_version", "tool", "tool_version", "spec_ref", "summary", "diagnostics"],
+  "properties": {
+    "schema_version": { "const": "0.1" },
+    "tool": { "type": "string", "pattern": "^pare-[a-z]+$" },
+    "tool_version": { "type": "string" },
+    "spec_ref": { "type": "string" },
+    "summary": {
+      "type": "object",
+      "required": ["errors", "strong_warnings", "weak_warnings", "suppressed_unreasoned", "suppressed_reasoned"],
+      "properties": {
+        "errors": { "type": "integer", "minimum": 0 },
+        "strong_warnings": { "type": "integer", "minimum": 0 },
+        "weak_warnings": { "type": "integer", "minimum": 0 },
+        "suppressed_unreasoned": { "type": "integer", "minimum": 0 },
+        "suppressed_reasoned": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "diagnostics": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["rule_id", "severity", "strength", "suppressed", "suppression_reason", "file", "line", "col", "message", "fingerprint"],
+        "properties": {
+          "rule_id": { "type": "string", "pattern": "^[a-z][a-z0-9]*/[a-z][a-z0-9-]*$" },
+          "severity": { "enum": ["error", "warning", "note"] },
+          "strength": { "enum": ["hard", "strong", "weak"] },
+          "suppressed": { "type": "boolean" },
+          "suppression_reason": { "type": ["string", "null"] },
+          "file": { "type": "string" },
+          "line": { "type": "integer", "minimum": 1 },
+          "col": { "type": "integer", "minimum": 1 },
+          "end_line": { "type": ["integer", "null"], "minimum": 1 },
+          "end_col": { "type": ["integer", "null"], "minimum": 1 },
+          "message": { "type": "string" },
+          "fingerprint": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+          "hint": { "type": ["string", "null"] }
+        }
+      }
+    }
+  }
+}

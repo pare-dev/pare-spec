@@ -2,7 +2,7 @@
 """Bi-directional template & SKILL.md sync between pare-spec and child repos.
 
 Usage:
-  python3 tools/sync_template.py init <lang> <dest_dir> [--org pare-dev]
+  python3 tools/sync_template.py init <lang> <dest_dir> [--org pare-dev] [--overwrite-scaffold] [--dry-run]
   python3 tools/sync_template.py pull <child_dir> [--dry-run]
   python3 tools/sync_template.py mirror <child_dir> [<child_dir> ...] [--dry-run]
 """
@@ -21,6 +21,7 @@ from string import Template
 SPEC_ROOT = Path(__file__).resolve().parents[1]
 MANIFEST_PATH = SPEC_ROOT / "template" / "manifest.toml"
 MANAGED_ROOT = SPEC_ROOT / "template" / "managed"
+LANG_MANAGED_ROOT = SPEC_ROOT / "template" / "lang_managed"
 SCAFFOLD_ROOT = SPEC_ROOT / "template" / "scaffold"
 SKILLS_ROOT = SPEC_ROOT / "skills"
 
@@ -49,10 +50,8 @@ def _load_manifest() -> dict:
 
 
 def _render_skill(lang: str) -> str:
-    base_path = SKILLS_ROOT / "SKILL.base.md"
-    overlay_path = SKILLS_ROOT / "overlays" / f"{lang}.md"
-    base_text = base_path.read_text(encoding="utf-8").rstrip()
-    overlay_text = overlay_path.read_text(encoding="utf-8").rstrip()
+    base_text = (SKILLS_ROOT / "SKILL.base.md").read_text(encoding="utf-8").rstrip()
+    overlay_text = (SKILLS_ROOT / "overlays" / f"{lang}.md").read_text(encoding="utf-8").rstrip()
     return (
         "<!-- BEGIN MANAGED: SKILL.base.md -->\n"
         f"{base_text}\n"
@@ -82,13 +81,95 @@ def _write_or_diff(dest: Path, content: str, *, dry_run: bool, label: str) -> bo
     return True
 
 
+def _remove_if_exists(path: Path, *, dry_run: bool, label: str) -> None:
+    if not path.is_file():
+        return
+    if dry_run:
+        print(f"would remove obsolete file: {label}")
+        return
+    path.unlink()
+    print(f"removed obsolete file: {label}")
+
+
 def _managed_source_path(rel: str) -> Path:
     if rel == "LICENSE":
         return SPEC_ROOT / "LICENSE"
     return MANAGED_ROOT / rel
 
 
-def _format_sync_toml(*, org: str, spec_ref: str, lang: str, meta: dict, managed_files: list[str]) -> str:
+def _sync_lang_workflows(dest: Path, meta: dict, ctx: dict, *, dry_run: bool) -> None:
+    wf_dir = dest / ".github" / "workflows"
+    _remove_if_exists(
+        wf_dir / "publish.yml", dry_run=dry_run, label=f"{dest.name}/.github/workflows/publish.yml"
+    )
+
+    ci_tmpl = meta.get("ci_template", "")
+    if ci_tmpl:
+        src = LANG_MANAGED_ROOT / ".github" / "workflows" / ci_tmpl
+        rendered = Template(src.read_text(encoding="utf-8")).safe_substitute(ctx)
+        _write_or_diff(
+            wf_dir / "ci.yml",
+            rendered,
+            dry_run=dry_run,
+            label=f"{dest.name}/.github/workflows/ci.yml",
+        )
+
+    rel_tmpl = meta.get("release_template", "")
+    if rel_tmpl:
+        src = LANG_MANAGED_ROOT / ".github" / "workflows" / rel_tmpl
+        rendered = Template(src.read_text(encoding="utf-8")).safe_substitute(ctx)
+        _write_or_diff(
+            wf_dir / "release.yml",
+            rendered,
+            dry_run=dry_run,
+            label=f"{dest.name}/.github/workflows/release.yml",
+        )
+
+    codeql_lang = meta.get("codeql_lang", "")
+    if codeql_lang:
+        src = LANG_MANAGED_ROOT / ".github" / "workflows" / "codeql.yml.tmpl"
+        rendered = Template(src.read_text(encoding="utf-8")).safe_substitute(
+            {**ctx, "codeql_lang": codeql_lang}
+        )
+        _write_or_diff(
+            wf_dir / "codeql.yml",
+            rendered,
+            dry_run=dry_run,
+            label=f"{dest.name}/.github/workflows/codeql.yml",
+        )
+
+    eco = meta.get("dependabot_ecosystem", "")
+    eco_block = ""
+    if eco:
+        eco_block = (
+            f'  - package-ecosystem: "{eco}"\n'
+            '    directory: "/"\n'
+            "    schedule:\n"
+            '      interval: "weekly"\n'
+            "    open-pull-requests-limit: 15\n"
+            "    groups:\n"
+            "      dependencies:\n"
+            "        patterns:\n"
+            '          - "*"\n'
+            "        update-types:\n"
+            '          - "minor"\n'
+            '          - "patch"\n\n'
+        )
+    dep_src = LANG_MANAGED_ROOT / ".github" / "dependabot.yml.tmpl"
+    dep_rendered = Template(dep_src.read_text(encoding="utf-8")).safe_substitute(
+        {**ctx, "dependabot_ecosystem_block": eco_block}
+    )
+    _write_or_diff(
+        dest / ".github" / "dependabot.yml",
+        dep_rendered,
+        dry_run=dry_run,
+        label=f"{dest.name}/.github/dependabot.yml",
+    )
+
+
+def _format_sync_toml(
+    *, org: str, spec_ref: str, lang: str, meta: dict, managed_files: list[str]
+) -> str:
     caps = ", ".join(f'"{c}"' for c in meta["capabilities"])
     paths = "\n".join(f'  "{p}",' for p in managed_files)
     return (
@@ -103,20 +184,8 @@ def _format_sync_toml(*, org: str, spec_ref: str, lang: str, meta: dict, managed
     )
 
 
-def cmd_init(args: argparse.Namespace) -> int:
-    manifest = _load_manifest()
-    langs = manifest["languages"]
-    if args.lang not in langs:
-        print(f"error: unknown language {args.lang!r}; valid: {', '.join(sorted(langs))}", file=sys.stderr)
-        return 2
-
-    meta = langs[args.lang]
-    org = args.org or manifest["default_org"]
-    spec_ref = _git_ref()
-    dest = Path(args.dest).resolve()
-    dest.mkdir(parents=True, exist_ok=True)
-
-    ctx = {
+def _build_ctx(meta: dict, *, org: str, spec_ref: str) -> dict[str, str]:
+    return {
         "tool": meta["tool"],
         "label": meta["label"],
         "org": org,
@@ -125,42 +194,72 @@ def cmd_init(args: argparse.Namespace) -> int:
         "capabilities_csv": ", ".join(meta["capabilities"]),
     }
 
-    # 1. Stamp create-once scaffold files
+
+def cmd_init(args: argparse.Namespace) -> int:
+    manifest = _load_manifest()
+    langs = manifest["languages"]
+    if args.lang not in langs:
+        print(
+            f"error: unknown language {args.lang!r}; valid: {', '.join(sorted(langs))}",
+            file=sys.stderr,
+        )
+        return 2
+
+    meta = langs[args.lang]
+    tool_name = meta["tool"]
+    org = args.org or manifest["default_org"]
+    spec_ref = _git_ref()
+    dest = Path(args.dest).resolve()
+    dest.mkdir(parents=True, exist_ok=True)
+    ctx = _build_ctx(meta, org=org, spec_ref=spec_ref)
+
     for tmpl_rel in manifest["scaffold_files"]:
         src = SCAFFOLD_ROOT / tmpl_rel
+        if not src.is_file():
+            continue
         out_rel = tmpl_rel.removesuffix(".tmpl")
         out_path = dest / out_rel
-        if out_path.exists():
+        if out_path.exists() and not args.overwrite_scaffold:
             print(f"skip existing scaffold: {out_rel}")
             continue
         rendered = Template(src.read_text(encoding="utf-8")).safe_substitute(ctx)
-        _write_or_diff(out_path, rendered, dry_run=args.dry_run, label=str(out_path))
+        _write_or_diff(out_path, rendered, dry_run=args.dry_run, label=f"{dest.name}/{out_rel}")
 
-    # 2. Copy managed files
     managed_files: list[str] = manifest["managed_files"]
     for rel in managed_files:
         src = _managed_source_path(rel)
         if not src.is_file():
             continue
-        _write_or_diff(dest / rel, src.read_text(encoding="utf-8"), dry_run=args.dry_run, label=f"{dest.name}/{rel}")
+        _write_or_diff(
+            dest / rel,
+            src.read_text(encoding="utf-8"),
+            dry_run=args.dry_run,
+            label=f"{dest.name}/{rel}",
+        )
 
-    # 3. Stitch skills/SKILL.md
+    _sync_lang_workflows(dest, meta, ctx, dry_run=args.dry_run)
+
+    _remove_if_exists(
+        dest / "skills" / "SKILL.md", dry_run=args.dry_run, label=f"{dest.name}/skills/SKILL.md"
+    )
     _write_or_diff(
-        dest / "skills" / "SKILL.md",
+        dest / "skills" / tool_name / "SKILL.md",
         _render_skill(args.lang),
         dry_run=args.dry_run,
-        label=f"{dest.name}/skills/SKILL.md",
+        label=f"{dest.name}/skills/{tool_name}/SKILL.md",
     )
 
-    # 4. Write .spec-sync.toml
     sync_toml = _format_sync_toml(
         org=org, spec_ref=spec_ref, lang=args.lang, meta=meta, managed_files=managed_files
     )
-    _write_or_diff(dest / ".spec-sync.toml", sync_toml, dry_run=args.dry_run, label=f"{dest.name}/.spec-sync.toml")
+    _write_or_diff(
+        dest / ".spec-sync.toml", sync_toml, dry_run=args.dry_run, label=f"{dest.name}/.spec-sync.toml"
+    )
     return 0
 
 
 def cmd_pull(args: argparse.Namespace) -> int:
+    manifest = _load_manifest()
     child = Path(args.child).resolve()
     sync_file = child / ".spec-sync.toml"
     if not sync_file.is_file():
@@ -169,6 +268,7 @@ def cmd_pull(args: argparse.Namespace) -> int:
 
     sync_cfg = tomllib.loads(sync_file.read_text(encoding="utf-8"))
     lang = sync_cfg["language"]
+    tool_name = sync_cfg.get("tool_name") or manifest["languages"][lang]["tool"]
     changed = 0
 
     for rel in sync_cfg.get("managed_paths", []):
@@ -176,22 +276,41 @@ def cmd_pull(args: argparse.Namespace) -> int:
         if not child_path.is_file():
             continue
         spec_dest = _managed_source_path(rel)
-        if _write_or_diff(spec_dest, child_path.read_text(encoding="utf-8"), dry_run=args.dry_run, label=f"pare-spec/{rel}"):
+        if _write_or_diff(
+            spec_dest,
+            child_path.read_text(encoding="utf-8"),
+            dry_run=args.dry_run,
+            label=f"pare-spec/{rel}",
+        ):
             changed += 1
 
-    # Reverse-split fenced skills/SKILL.md back into SKILL.base.md + overlays/<lang>.md
-    skill_file = child / "skills" / "SKILL.md"
+    skill_file = child / "skills" / tool_name / "SKILL.md"
+    if not skill_file.is_file():
+        skill_file = child / "skills" / "SKILL.md"
+
     if skill_file.is_file():
         skill_text = skill_file.read_text(encoding="utf-8")
         for match in _SKILL_FENCE_RE.finditer(skill_text):
             name = match.group("name").strip()
             body = match.group("body").rstrip() + "\n"
             if name == "SKILL.base.md":
-                if _write_or_diff(SKILLS_ROOT / "SKILL.base.md", body, dry_run=args.dry_run, label="pare-spec/skills/SKILL.base.md"):
+                if _write_or_diff(
+                    SKILLS_ROOT / "SKILL.base.md",
+                    body,
+                    dry_run=args.dry_run,
+                    label="pare-spec/skills/SKILL.base.md",
+                ):
                     changed += 1
             elif name == f"overlays/{lang}.md":
-                if _write_or_diff(SKILLS_ROOT / "overlays" / f"{lang}.md", body, dry_run=args.dry_run, label=f"pare-spec/skills/overlays/{lang}.md"):
+                if _write_or_diff(
+                    SKILLS_ROOT / "overlays" / f"{lang}.md",
+                    body,
+                    dry_run=args.dry_run,
+                    label=f"pare-spec/skills/overlays/{lang}.md",
+                ):
                     changed += 1
+            else:
+                pass
 
     if changed == 0:
         print("No managed changes to pull.")
@@ -212,47 +331,65 @@ def cmd_mirror(args: argparse.Namespace) -> int:
         sync_cfg = tomllib.loads(sync_file.read_text(encoding="utf-8"))
         lang = sync_cfg["language"]
         meta = manifest["languages"][lang]
+        tool_name = meta["tool"]
         managed_files: list[str] = manifest["managed_files"]
-        org = sync_cfg.get("spec_repo", "").rstrip("/").split("/")[-2] if "/" in sync_cfg.get("spec_repo", "") else manifest["default_org"]
+        spec_repo = sync_cfg.get("spec_repo", "").rstrip("/")
+        org = spec_repo.split("/")[-2] if "/" in spec_repo else manifest["default_org"]
+        ctx = _build_ctx(meta, org=org, spec_ref=spec_ref)
 
         for rel in managed_files:
             src = _managed_source_path(rel)
             if not src.is_file():
                 continue
-            _write_or_diff(child / rel, src.read_text(encoding="utf-8"), dry_run=args.dry_run, label=f"{child.name}/{rel}")
+            _write_or_diff(
+                child / rel,
+                src.read_text(encoding="utf-8"),
+                dry_run=args.dry_run,
+                label=f"{child.name}/{rel}",
+            )
 
+        _sync_lang_workflows(child, meta, ctx, dry_run=args.dry_run)
+
+        _remove_if_exists(
+            child / "skills" / "SKILL.md", dry_run=args.dry_run, label=f"{child.name}/skills/SKILL.md"
+        )
         _write_or_diff(
-            child / "skills" / "SKILL.md",
+            child / "skills" / tool_name / "SKILL.md",
             _render_skill(lang),
             dry_run=args.dry_run,
-            label=f"{child.name}/skills/SKILL.md",
+            label=f"{child.name}/skills/{tool_name}/SKILL.md",
         )
 
         sync_toml = _format_sync_toml(
             org=org, spec_ref=spec_ref, lang=lang, meta=meta, managed_files=managed_files
         )
-        _write_or_diff(sync_file, sync_toml, dry_run=args.dry_run, label=f"{child.name}/.spec-sync.toml")
+        _write_or_diff(
+            sync_file, sync_toml, dry_run=args.dry_run, label=f"{child.name}/.spec-sync.toml"
+        )
     return 0
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Sync pare-spec managed files and SKILL overlays with child repos.")
+    parser = argparse.ArgumentParser(
+        description="Sync pare-spec managed files and SKILL overlays with child repos."
+    )
     sub = parser.add_subparsers(dest="cmd", required=True)
 
-    p_init = sub.add_parser("init", help="Initialize a new language child repository from pare-spec templates.")
-    p_init.add_argument("lang", help="Language key from template/manifest.toml (e.g. python, lean, go, rust, typescript, sql).")
-    p_init.add_argument("dest", help="Destination directory for the child repository.")
-    p_init.add_argument("--org", default=None, help="GitHub organization/user handle (defaults to manifest.toml).")
+    p_init = sub.add_parser("init", help="Initialize or backfill a language child repository.")
+    p_init.add_argument("lang")
+    p_init.add_argument("dest")
+    p_init.add_argument("--org", default=None)
+    p_init.add_argument("--overwrite-scaffold", action="store_true")
     p_init.add_argument("--dry-run", action="store_true")
     p_init.set_defaults(func=cmd_init)
 
-    p_pull = sub.add_parser("pull", help="Pull managed file & SKILL.md edits from a child repo back into pare-spec.")
-    p_pull.add_argument("child", help="Path to child repository.")
+    p_pull = sub.add_parser("pull", help="Pull managed edits from a child repo into pare-spec.")
+    p_pull.add_argument("child")
     p_pull.add_argument("--dry-run", action="store_true")
     p_pull.set_defaults(func=cmd_pull)
 
-    p_mirror = sub.add_parser("mirror", help="Mirror managed files & re-stitched SKILL.md from pare-spec to child repos.")
-    p_mirror.add_argument("children", nargs="+", help="Paths to one or more child repositories.")
+    p_mirror = sub.add_parser("mirror", help="Mirror managed files and workflows to child repos.")
+    p_mirror.add_argument("children", nargs="+")
     p_mirror.add_argument("--dry-run", action="store_true")
     p_mirror.set_defaults(func=cmd_mirror)
 
