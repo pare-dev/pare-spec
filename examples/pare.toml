@@ -46,6 +46,13 @@ project_min = 80.0
 file_min = 75.0
 groups = { core = 90.0, cli = 65.0 }
 
+# Optional static target constants for masking inactive platform/SDK/device branches
+# (defaults to host runtime constants when omitted; unknown symbols remain active)
+[rules.coverage.env]
+# "sys.platform" = "android"
+# "os.name" = "posix"
+# "sys.getandroidapilevel()" = 34
+# "TARGET_PLATFORM" = "switch"
 [languages.python.rules.dag]
 ignore_guards = ["TYPE_CHECKING"]
 

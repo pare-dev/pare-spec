@@ -1,0 +1,37 @@
+{
+  "suite": "coverage-env-masking",
+  "spec_version": "0.1",
+  "cases": [
+    {
+      "id": "granular-sdk-level-masks-higher-api-branch",
+      "env": {
+        "sys.platform": "android",
+        "sys.getandroidapilevel()": 34
+      },
+      "guard_expr": "sys.getandroidapilevel() >= 37",
+      "expected_guard_value": false,
+      "expected_then_branch_masked": true,
+      "expected_else_branch_masked": false
+    },
+    {
+      "id": "custom-target-constant-masks-inactive-platform",
+      "env": {
+        "TARGET_PLATFORM": "switch"
+      },
+      "guard_expr": "TARGET_PLATFORM == 'ios'",
+      "expected_guard_value": false,
+      "expected_then_branch_masked": true,
+      "expected_else_branch_masked": false
+    },
+    {
+      "id": "unconfigured-symbol-evaluates-unknown-and-masks-nothing",
+      "env": {
+        "sys.platform": "linux"
+      },
+      "guard_expr": "RUNTIME_FEATURE_FLAG == 'enabled'",
+      "expected_guard_value": null,
+      "expected_then_branch_masked": false,
+      "expected_else_branch_masked": false
+    }
+  ]
+}

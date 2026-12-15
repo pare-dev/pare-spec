@@ -47,3 +47,9 @@ Everything below is a **working hypothesis**. Candidate rules, default threshold
 Because the engine already computes the module DAG, symbol table, and test-to-source import graph:
 * `[candidate]` Impacted-test discovery (`affected`) and structural symbol/DAG indexing (`map`) to speed up agent test navigation and prevent helper hallucination. *(Exact boundary between `check` and standalone subcommands remains open to empirical refinement.)*
 * `[candidate]` Bundled agent skill (`SKILL.md`, built from `SKILL.base.md` + language overlay, installable via `pare-<lang> skill install`).
+
+### Target Environment & Static Branch Masking (`[rules.coverage.env]`)
+
+- **Host-Inferred Zero-Config Default:** When `[rules.coverage.env]` is unset, implementations infer known target constants from the host runtime (e.g., `sys.platform` / `os.name` in Python, `runtime.GOOS` / `runtime.GOARCH` in Go, `process.platform` / `process.arch` in TypeScript, `std::env::consts::OS` / `ARCH` in Rust).
+- **Explicit Constant Map (`[rules.coverage.env]`):** Repositories may override or extend static symbol bindings in `pare.toml` (or `[languages.<lang>.rules.coverage.env]`) to represent coarse OSes, granular SDK/API levels (e.g., `"sys.getandroidapilevel()" = 34`), or custom device/build targets (e.g., `"TARGET_PLATFORM" = "switch"`).
+- **Three-Valued Static Evaluation:** Guard expressions are evaluated using three-valued logic (`True`, `False`, `None` = unknown). Only branches provably unreachable (`False`) under the active constant map are excluded from uncovered line/branch counts; any symbol omitted from `[rules.coverage.env]` evaluates to `None` so both branches remain enforced.
