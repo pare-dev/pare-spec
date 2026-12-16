@@ -29,6 +29,7 @@ name_similarity_threshold = 0.80
 param_jaccard_threshold = 0.75
 method_mode = "scan"                 # "scan" | "ignore-overrides" | "off"
 burst_threshold = 10                 # Circuit-breaker cap per class/module
+ignore_symbols = ["main"]            # Entry-point symbols excluded from duplicate-symbol
 
 [rules.hygiene]
 assertionless-test = "error"
@@ -55,6 +56,7 @@ groups = { core = 90.0, cli = 65.0 }
 # "TARGET_PLATFORM" = "switch"
 [languages.python.rules.dag]
 ignore_guards = ["TYPE_CHECKING"]
+include_local_imports = false        # Exclude function-scoped deferred imports from dag/import-cycle
 
 [languages.python.ext]
 global-os-name-monkeypatch = "error"

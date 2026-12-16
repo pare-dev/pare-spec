@@ -49,10 +49,20 @@ def _load_manifest() -> dict:
     return tomllib.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
 
 
-def _render_skill(lang: str) -> str:
+def _render_skill(lang: str, meta: dict) -> str:
+    tool_name = meta["tool"]
+    label = meta["label"]
+    frontmatter = (
+        "---\n"
+        f"name: {tool_name}\n"
+        f"description: Use {tool_name} to navigate module topology, detect duplicate helpers, "
+        f"and enforce structural, coverage, and hygiene invariants in {label} repositories.\n"
+        "---\n\n"
+    )
     base_text = (SKILLS_ROOT / "SKILL.base.md").read_text(encoding="utf-8").rstrip()
     overlay_text = (SKILLS_ROOT / "overlays" / f"{lang}.md").read_text(encoding="utf-8").rstrip()
     return (
+        f"{frontmatter}"
         "<!-- BEGIN MANAGED: SKILL.base.md -->\n"
         f"{base_text}\n"
         "<!-- END MANAGED: SKILL.base.md -->\n\n"
@@ -244,7 +254,7 @@ def cmd_init(args: argparse.Namespace) -> int:
     )
     _write_or_diff(
         dest / "skills" / tool_name / "SKILL.md",
-        _render_skill(args.lang),
+        _render_skill(args.lang, meta),
         dry_run=args.dry_run,
         label=f"{dest.name}/skills/{tool_name}/SKILL.md",
     )
@@ -337,25 +347,26 @@ def cmd_mirror(args: argparse.Namespace) -> int:
         org = spec_repo.split("/")[-2] if "/" in spec_repo else manifest["default_org"]
         ctx = _build_ctx(meta, org=org, spec_ref=spec_ref)
 
-        for rel in managed_files:
-            src = _managed_source_path(rel)
-            if not src.is_file():
-                continue
-            _write_or_diff(
-                child / rel,
-                src.read_text(encoding="utf-8"),
-                dry_run=args.dry_run,
-                label=f"{child.name}/{rel}",
-            )
+        if not getattr(args, "skills_only", False):
+            for rel in managed_files:
+                src = _managed_source_path(rel)
+                if not src.is_file():
+                    continue
+                _write_or_diff(
+                    child / rel,
+                    src.read_text(encoding="utf-8"),
+                    dry_run=args.dry_run,
+                    label=f"{child.name}/{rel}",
+                )
 
-        _sync_lang_workflows(child, meta, ctx, dry_run=args.dry_run)
+            _sync_lang_workflows(child, meta, ctx, dry_run=args.dry_run)
 
         _remove_if_exists(
             child / "skills" / "SKILL.md", dry_run=args.dry_run, label=f"{child.name}/skills/SKILL.md"
         )
         _write_or_diff(
             child / "skills" / tool_name / "SKILL.md",
-            _render_skill(lang),
+            _render_skill(lang, meta),
             dry_run=args.dry_run,
             label=f"{child.name}/skills/{tool_name}/SKILL.md",
         )
@@ -390,6 +401,7 @@ def main(argv: list[str] | None = None) -> int:
 
     p_mirror = sub.add_parser("mirror", help="Mirror managed files and workflows to child repos.")
     p_mirror.add_argument("children", nargs="+")
+    p_mirror.add_argument("--skills-only", action="store_true")
     p_mirror.add_argument("--dry-run", action="store_true")
     p_mirror.set_defaults(func=cmd_mirror)
 

@@ -5,14 +5,14 @@ Everything below is a **working hypothesis**. Candidate rules, default threshold
 ## 1. Candidate Problem Domains
 
 ### Area A: Dependency Topology (`dag/*`)
-* `[seed]` `dag/import-cycle` — Runtime/compile-time import cycles ignoring type-only guards (`TYPE_CHECKING`, etc.).
+* `[seed]` `dag/import-cycle` — Runtime/compile-time import cycles ignoring type-only guards (`TYPE_CHECKING`, etc.). For Python, `[languages.python.rules.dag].include_local_imports` defaults to `false` so function-scoped deferred imports are excluded from `dag/import-cycle` while remaining tracked for `dag/import-budget` and `affected`.
 * `[candidate]` `dag/layer-violation` & `dag/import-budget` — Layer boundary contracts and transitive import caps.
 * *Open questions:* Relative import & re-export edge cases across ecosystems; default vs. opt-in budgets.
 
 ### Area B: Cross-Unit Structural Deduplication (`dedup/*`)
 * `[seed]` `dedup/exact-ast-clone` — Exact identifier/universe-normalized body or type clones above a statement floor.
-* `[seed]` `dedup/similar-signature` — High symbol-name similarity + high parameter-set Jaccard (excluding `self`/`cls`).
-* `[seed]` `dedup/duplicate-symbol` — Exact module-level free-function name collisions (scoped via AST parent, not column offset).
+* `[seed]` `dedup/similar-signature` — High symbol-name similarity + high parameter-set Jaccard (excluding `self`/`cls`), gated by a normalized AST body similarity floor (`>= 0.35`) so symmetric paired APIs (`mask`/`unmask`, `verify_*`/`write_*`, `list_*`/`get_*`) with distinct implementations are not falsely flagged.
+* `[seed]` `dedup/duplicate-symbol` — Exact module-level free-function name collisions (scoped via AST parent, not column offset), excluding configured entry-point symbols (`[rules.dedup].ignore_symbols`, default `["main"]` in Python).
 * `[candidate]` `dedup/near-ast-clone` — Subtree k-gram AST Jaccard via pluggable `FeatureExtractor`s.
 * `[candidate]` `dedup/module-similarity` — Cross-module structural/tactic n-gram overlap.
 * **Trait / Protocol / Interface Scanning & Burst Circuit-Breaker:**
@@ -24,7 +24,7 @@ Everything below is a **working hypothesis**. Candidate rules, default threshold
 * `[seed]` `hygiene/tautological-check` — `assert True`, `x == x`, or vacuous Lean `False`-hypothesis / `True`-goal theorem signatures.
 * `[seed]` `hygiene/untargeted-test` — Test files never referencing the target package (accounting for fixture-injected targets).
 * `[seed]` `hygiene/tracker-test-name` — Scratch/phase/cluster test names (`test_c1_*`, `test_phase_*`).
-* `[candidate]` `hygiene/ad-hoc-bypass` — Strong warning on bare/unexplained flagship bypasses (`# type: ignore`, `# noqa`, `@ts-ignore`, `#[allow(clippy::all)]`); weak warning (with reason) on documented ones.
+* `[candidate]` `hygiene/ad-hoc-bypass` — Strong warning on bare/unexplained flagship bypasses (`# type: ignore`, `# noqa`, `@ts-ignore`, `#[allow(clippy::all)]`); weak warning (with reason) on documented ones. Hints are tailored: when an explicit error code is already present (e.g., `type: ignore[index]`, `noqa: BLE001`), prompt only to attach `-- <reason>`; when bare, prompt for both the error code and `-- <reason>`.
 * `[candidate]` Deterministic AI smells (mock-dominated assertions, backward-slice dead setup, phantom pass-through wrappers).
 
 ### Area D: Platform-Aware Coverage Governance (`coverage/*` — Optional Capability)
