@@ -85,3 +85,7 @@ Core `pare-sql` MUST remain self-sufficient with a lightweight built-in Python s
 
 - **Optional `sqlglot` backend:** For deep multi-dialect SQL AST parsing beyond the built-in stdlib walker, `pare-sql` may support an opt-in `sqlglot` adapter.
 - **Clean degradation:** `sqlglot` is strictly optional, never a mandatory runtime dependency, and when absent `pare-sql` must fall back to its built-in stdlib walker (or skip dialect-specific deep checks) cleanly without error.
+
+## Post-0.1.x Considerations
+
+- **`coverage.json` staleness detection:** Detecting stale coverage artifacts relative to modified source files is deferred past `0.1.x`. Coverage producers stay minimal and are **not** required to emit per-file content hashes while `coverage.py` does not.

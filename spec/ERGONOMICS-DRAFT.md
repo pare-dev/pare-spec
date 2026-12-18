@@ -67,6 +67,7 @@ Silencing an issue NEVER makes it vanish silently by default:
   - If `[governance] require_suppression_reason = true`, escalates to **`error`**.
 - **Silenced WITH a reason** $\rightarrow$ **Weak Warning** (`severity = "note"`, `strength = "weak"`) with `suppression_reason` attached verbatim.
 - **Ad-hoc bypasses of flagship tools (`hygiene/ad-hoc-bypass`)** follow the exact same symmetry: bare/unexplained bypass $\rightarrow$ **Strong Warning**; documented bypass $\rightarrow$ **Weak Warning** with reason attached.
+- **Unsuppressed Strong Warnings (e.g., `hygiene/generated-code`):** Emit `severity = "warning"`, `strength = "strong"`, and `suppressed = false`, incrementing `summary.strong_warnings` only—they do **not** increment `summary.suppressed_unreasoned` (which counts only unreasoned inline suppressions).
 
 ## 7. Severity Tiers, JSON/SARIF Envelopes, & Baseline Lockfile
 
@@ -77,6 +78,9 @@ Silencing an issue NEVER makes it vanish silently by default:
 | Weak Warning | `note` | `note` / `weak` | `note` | No |
 
 - **Exit codes:** `0` pass (errors = 0), `1` policy violation (errors > 0), `2` config/invocation/runtime error.
+- **Recommended CLI ergonomics:**
+  - `--show-missing` prints per-file missing line/branch numbers directly in human output without shell post-processing.
+  - `pare-<lang> skill install [--dest <path>] [--dry-run]` installs the bundled `SKILL.md` to `~/.gemini/config/skills/pare-<lang>/SKILL.md` by default, using atomic overwrite safe on Windows and POSIX and skipping writes when content is unchanged (`skip_if_unchanged`).
 - **Canonical JSON Envelope (`--format json`):**
 ```json
 {

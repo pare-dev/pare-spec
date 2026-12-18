@@ -1,0 +1,44 @@
+{
+  "suite": "coverage-floor-precedence",
+  "spec_version": "0.1",
+  "cases": [
+    {
+      "id": "file-min-overrides-group-and-global-floors",
+      "config": {
+        "line_floor": 80.0,
+        "branch_floor": 80.0,
+        "groups": {
+          "pkg/core/*": 90.0
+        },
+        "file_min": 95.0
+      },
+      "file": "pkg/core/engine.go",
+      "expected_effective_floor": 95.0
+    },
+    {
+      "id": "group-floor-overrides-global-floor-when-file-min-unset",
+      "config": {
+        "line_floor": 80.0,
+        "branch_floor": 80.0,
+        "groups": {
+          "pkg/core/*": 90.0
+        }
+      },
+      "file": "pkg/core/engine.go",
+      "expected_effective_floor": 90.0
+    },
+    {
+      "id": "global-floor-applies-when-no-file-min-or-group-matches",
+      "config": {
+        "line_floor": 80.0,
+        "branch_floor": 75.0,
+        "groups": {
+          "pkg/core/*": 90.0
+        }
+      },
+      "file": "pkg/util/format.go",
+      "expected_effective_line_floor": 80.0,
+      "expected_effective_branch_floor": 75.0
+    }
+  ]
+}

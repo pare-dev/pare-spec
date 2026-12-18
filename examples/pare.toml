@@ -44,8 +44,15 @@ extra_assert_calls = []
 project-floor = "error"
 file-floor = "warn"
 project_min = 80.0
-file_min = 75.0
-groups = { core = 90.0, cli = 65.0 }
+line_floor = 80.0
+branch_floor = 80.0
+file_min = 75.0                      # Precedence: file_min > groups > global line_floor / branch_floor
+groups = { "src/core/*" = 90.0, "src/cli/*" = 65.0 }
+
+# Equivalent table form for per-glob coverage floors (may be used instead of inline `groups = { ... }`):
+# [rules.coverage.groups]
+# "src/core/*" = 90.0
+# "src/cli/*" = 65.0
 
 # Optional static target constants for masking inactive platform/SDK/device branches
 # (defaults to host runtime constants when omitted; unknown symbols remain active)

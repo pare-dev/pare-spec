@@ -46,8 +46,8 @@ Scale and memory tests are **correctness tests**, not optional benchmarks, and a
 - **Dogfood `0/0/0` gate:** When a tool is implemented in its own target language (e.g., `pare-py`, `pare-go`, `pare-rs`, `pare-ts`, `pare-lean`), its `make check` MUST end by running `pare-<lang> check` against itself and passing with **`0` errors, `0` strong warnings, and `0` weak warnings**. For tools implemented in a host language (e.g., `pare-sql` written in Python, since SQL cannot dogfood itself), `make check` MUST enforce the `0/0/0` gate on the implementation using the host language's checker (e.g., `pare-py check`) alongside `pare-sql check` on its SQL fixture corpus.
 
 Example `pare-go` `make check` pipeline:
-1. `gofmt` check + `go vet ./...`
-2. `go test -cover ./...` + `pare-go-cover` (100% branch coverage gate)
+1. `gofmt -l .` + `go vet ./...` + `staticcheck ./...` (with `staticcheck.conf` setting `checks = ["inherit", "QF*"]`) + `gopls check` as the Go lint baseline equivalent
+2. `go test -v -cover ./...` (enforcing `100.0% of statements`) + `pare-go-cover -o coverage.json ./...` + `pare-go check --coverage-only --coverage coverage.json --line-floor 100 --branch-floor 100 --show-missing` (100% branch coverage gate)
 3. Mutation test harness (`go/ast` + `go/format` / `go/printer`)
-4. Memory and scale test suite
-5. `pare-go check` dogfood gate (`0/0/0`)
+4. Meta-tests, conformance suite, and memory/scale test suite
+5. `pare-go check --fail-on-warn` dogfood gate (`0/0/0`)

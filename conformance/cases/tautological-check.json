@@ -1,0 +1,39 @@
+{
+  "suite": "tautological-check",
+  "spec_version": "0.1",
+  "cases": [
+    {
+      "id": "self-comparison-flagged",
+      "expr": "x == x",
+      "expected_rule_id": "hygiene/tautological-check",
+      "expected_violation": true
+    },
+    {
+      "id": "constant-comparison-flagged",
+      "expr": "1 == 1",
+      "expected_rule_id": "hygiene/tautological-check",
+      "expected_violation": true
+    },
+    {
+      "id": "always-true-assertion-flagged",
+      "expr": "assert True",
+      "expected_rule_id": "hygiene/tautological-check",
+      "expected_violation": true
+    },
+    {
+      "id": "dead-false-guard-does-not-satisfy-assertionless-test",
+      "guard_expr": "if false { t.Fatal(\"unreachable\") }",
+      "expected_rule_ids": [
+        "hygiene/tautological-check",
+        "hygiene/assertionless-test"
+      ],
+      "expected_violation": true
+    },
+    {
+      "id": "distinct-operands-pass",
+      "expr": "got == want",
+      "expected_rule_id": "hygiene/tautological-check",
+      "expected_violation": false
+    }
+  ]
+}
