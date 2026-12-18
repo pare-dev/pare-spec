@@ -38,12 +38,16 @@ No candidate rule graduates from `draft` to `stable` unless it passes all three 
 ## Bootstrapping & Syncing Child Repos
 
 ```bash
-# Stamp out a new language repository
+# Show all targets (checkers and producers), commands, and flags
+python3 tools/sync_template.py --help
+
+# Stamp out a new checker or producer repository (add --dry-run to preview)
 python3 tools/sync_template.py init python ../pare-py --org pare-dev
+python3 tools/sync_template.py init go-cover ../pare-go-cover --org pare-dev
 
 # Pull managed-file or SKILL edits made in a child repo back into pare-spec
 python3 tools/sync_template.py pull ../pare-py
 
-# Mirror updated managed files & re-stitched SKILL.md out to all child repos
-python3 tools/sync_template.py mirror ../pare-py ../pare-lean
+# Mirror updated managed files, workflows, schemas, and SKILL.md out to child repos
+python3 tools/sync_template.py mirror ../pare-py ../pare-go ../pare-go-cover
 ```

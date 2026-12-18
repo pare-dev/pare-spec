@@ -1,10 +1,15 @@
 #!/usr/bin/env python3
-"""Bi-directional template & SKILL.md sync between pare-spec and child repos.
+"""Bi-directional template, schema, and SKILL.md sync between pare-spec and child repos.
 
-Usage:
-  python3 tools/sync_template.py init <lang> <dest_dir> [--org pare-dev] [--overwrite-scaffold] [--dry-run]
-  python3 tools/sync_template.py pull <child_dir> [--dry-run]
-  python3 tools/sync_template.py mirror <child_dir> [<child_dir> ...] [--dry-run]
+Commands:
+  init   <target> <dest_dir>     Bootstrap or backfill a checker (python, go, rust, typescript,
+                                 sql, lean) or producer (go-cover) repository.
+  pull   <child_dir>             Pull managed-file and SKILL.md edits from a child repo back
+                                 into pare-spec.
+  mirror <child_dir> [...]       Push updated managed files, workflows, schemas, and SKILL.md
+                                 from pare-spec out to one or more child repos.
+
+Run `python3 tools/sync_template.py --help` or `<cmd> --help` for full options and examples.
 """
 
 from __future__ import annotations
@@ -427,28 +432,114 @@ def cmd_mirror(args: argparse.Namespace) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(
-        description="Sync pare-spec managed files and SKILL overlays with child repos."
-    )
-    sub = parser.add_subparsers(dest="cmd", required=True)
+    manifest = _load_manifest()
+    checkers = ", ".join(sorted(manifest.get("languages", {})))
+    producers = ", ".join(sorted(manifest.get("producers", {})))
 
-    p_init = sub.add_parser("init", help="Initialize or backfill a language child repository.")
-    p_init.add_argument("lang")
-    p_init.add_argument("dest")
-    p_init.add_argument("--org", default=None)
-    p_init.add_argument("--overwrite-scaffold", action="store_true")
-    p_init.add_argument("--dry-run", action="store_true")
+    parser = argparse.ArgumentParser(
+        prog="sync_template.py",
+        description=(
+            "Bi-directional sync of pare-spec managed governance files, CI/release workflows,\n"
+            "schemas, and SKILL.md overlays with checker and producer child repositories."
+        ),
+        epilog=(
+            "Targets (from template/manifest.toml):\n"
+            f"  checkers : {checkers}\n"
+            f"  producers: {producers}\n\n"
+            "Examples:\n"
+            "  python3 tools/sync_template.py init python ../pare-py --org pare-dev\n"
+            "  python3 tools/sync_template.py init go-cover ../pare-go-cover --dry-run\n"
+            "  python3 tools/sync_template.py pull ../pare-py --dry-run\n"
+            "  python3 tools/sync_template.py mirror ../pare-py ../pare-go ../pare-go-cover\n"
+            "  python3 tools/sync_template.py mirror ../pare-py --skills-only"
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    sub = parser.add_subparsers(dest="cmd", metavar="COMMAND", required=True)
+
+    p_init = sub.add_parser(
+        "init",
+        help="Bootstrap or backfill a checker or producer child repository.",
+        description=(
+            "Create or backfill a child repository with scaffold files (skipped if present unless\n"
+            "--overwrite-scaffold is passed), managed governance files, CI/release workflows,\n"
+            "SKILL.md (checkers only), schemas (producers), and .spec-sync.toml."
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    p_init.add_argument(
+        "lang",
+        metavar="TARGET",
+        help=f"Target name from template/manifest.toml (checkers: {checkers}; producers: {producers}).",
+    )
+    p_init.add_argument(
+        "dest",
+        metavar="DEST_DIR",
+        help="Path to the target child repository directory (created if missing).",
+    )
+    p_init.add_argument(
+        "--org",
+        default=None,
+        help=f"GitHub organization for repo links (default: {manifest['default_org']}).",
+    )
+    p_init.add_argument(
+        "--overwrite-scaffold",
+        action="store_true",
+        help="Overwrite existing scaffold files (README.md, ARCHITECTURE.md, etc.) instead of skipping them.",
+    )
+    p_init.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Print unified diffs of planned changes without writing or deleting files.",
+    )
     p_init.set_defaults(func=cmd_init)
 
-    p_pull = sub.add_parser("pull", help="Pull managed edits from a child repo into pare-spec.")
-    p_pull.add_argument("child")
-    p_pull.add_argument("--dry-run", action="store_true")
+    p_pull = sub.add_parser(
+        "pull",
+        help="Pull managed-file and SKILL.md edits from a child repo into pare-spec.",
+        description=(
+            "Read .spec-sync.toml in CHILD_DIR and copy modified managed files (and fenced\n"
+            "SKILL.base.md / language overlay sections for checkers) back into pare-spec."
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    p_pull.add_argument(
+        "child",
+        metavar="CHILD_DIR",
+        help="Path to an existing child repository containing .spec-sync.toml.",
+    )
+    p_pull.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Print unified diffs of planned pulls without modifying pare-spec.",
+    )
     p_pull.set_defaults(func=cmd_pull)
 
-    p_mirror = sub.add_parser("mirror", help="Mirror managed files and workflows to child repos.")
-    p_mirror.add_argument("children", nargs="+")
-    p_mirror.add_argument("--skills-only", action="store_true")
-    p_mirror.add_argument("--dry-run", action="store_true")
+    p_mirror = sub.add_parser(
+        "mirror",
+        help="Push managed files, workflows, schemas, and SKILL.md to child repos.",
+        description=(
+            "Read .spec-sync.toml in each CHILD_DIR and mirror updated managed files, CI/release\n"
+            "workflows, schemas, and re-stitched SKILL.md (checkers only) from pare-spec."
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    p_mirror.add_argument(
+        "children",
+        metavar="CHILD_DIR",
+        nargs="+",
+        help="One or more child repository paths containing .spec-sync.toml.",
+    )
+    p_mirror.add_argument(
+        "--skills-only",
+        action="store_true",
+        help="Only update SKILL.md (and .spec-sync.toml); skip managed files and workflows.",
+    )
+    p_mirror.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Print unified diffs of planned updates without writing or deleting files.",
+    )
     p_mirror.set_defaults(func=cmd_mirror)
 
     args = parser.parse_args(argv)
