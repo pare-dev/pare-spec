@@ -102,9 +102,17 @@ def _remove_if_exists(path: Path, *, dry_run: bool, label: str) -> None:
 
 
 def _managed_source_path(rel: str) -> Path:
-    if rel == "LICENSE":
-        return SPEC_ROOT / "LICENSE"
+    if rel == "LICENSE" or rel.startswith("schemas/"):
+        return SPEC_ROOT / rel
     return MANAGED_ROOT / rel
+
+
+def _resolve_target(manifest: dict, name: str) -> tuple[str, dict] | None:
+    if name in manifest.get("languages", {}):
+        return ("checker", manifest["languages"][name])
+    if name in manifest.get("producers", {}):
+        return ("producer", manifest["producers"][name])
+    return None
 
 
 def _sync_lang_workflows(dest: Path, meta: dict, ctx: dict, *, dry_run: bool) -> None:
@@ -178,13 +186,21 @@ def _sync_lang_workflows(dest: Path, meta: dict, ctx: dict, *, dry_run: bool) ->
 
 
 def _format_sync_toml(
-    *, org: str, spec_ref: str, lang: str, meta: dict, managed_files: list[str]
+    *,
+    org: str,
+    spec_ref: str,
+    lang: str,
+    meta: dict,
+    managed_files: list[str],
+    kind: str = "checker",
 ) -> str:
     caps = ", ".join(f'"{c}"' for c in meta["capabilities"])
     paths = "\n".join(f'  "{p}",' for p in managed_files)
+    kind_line = f'kind = "{kind}"\n' if kind != "checker" else ""
     return (
         f'spec_repo = "https://github.com/{org}/pare-spec"\n'
         f'spec_ref = "{spec_ref}"\n'
+        f"{kind_line}"
         f'language = "{lang}"\n'
         f'tool_name = "{meta["tool"]}"\n'
         f"capabilities = [{caps}]\n\n"
@@ -207,15 +223,16 @@ def _build_ctx(meta: dict, *, org: str, spec_ref: str) -> dict[str, str]:
 
 def cmd_init(args: argparse.Namespace) -> int:
     manifest = _load_manifest()
-    langs = manifest["languages"]
-    if args.lang not in langs:
+    resolved = _resolve_target(manifest, args.lang)
+    if resolved is None:
+        valid = sorted({*manifest.get("languages", {}), *manifest.get("producers", {})})
         print(
-            f"error: unknown language {args.lang!r}; valid: {', '.join(sorted(langs))}",
+            f"error: unknown target {args.lang!r}; valid: {', '.join(valid)}",
             file=sys.stderr,
         )
         return 2
 
-    meta = langs[args.lang]
+    kind, meta = resolved
     tool_name = meta["tool"]
     org = args.org or manifest["default_org"]
     spec_ref = _git_ref()
@@ -223,7 +240,10 @@ def cmd_init(args: argparse.Namespace) -> int:
     dest.mkdir(parents=True, exist_ok=True)
     ctx = _build_ctx(meta, org=org, spec_ref=spec_ref)
 
-    for tmpl_rel in manifest["scaffold_files"]:
+    scaffold_files: list[str] = (
+        manifest["producer_scaffold_files"] if kind == "producer" else manifest["scaffold_files"]
+    )
+    for tmpl_rel in scaffold_files:
         src = SCAFFOLD_ROOT / tmpl_rel
         if not src.is_file():
             continue
@@ -235,7 +255,9 @@ def cmd_init(args: argparse.Namespace) -> int:
         rendered = Template(src.read_text(encoding="utf-8")).safe_substitute(ctx)
         _write_or_diff(out_path, rendered, dry_run=args.dry_run, label=f"{dest.name}/{out_rel}")
 
-    managed_files: list[str] = manifest["managed_files"]
+    managed_files: list[str] = (
+        manifest["producer_managed_files"] if kind == "producer" else manifest["managed_files"]
+    )
     for rel in managed_files:
         src = _managed_source_path(rel)
         if not src.is_file():
@@ -249,18 +271,24 @@ def cmd_init(args: argparse.Namespace) -> int:
 
     _sync_lang_workflows(dest, meta, ctx, dry_run=args.dry_run)
 
-    _remove_if_exists(
-        dest / "skills" / "SKILL.md", dry_run=args.dry_run, label=f"{dest.name}/skills/SKILL.md"
-    )
-    _write_or_diff(
-        dest / "skills" / tool_name / "SKILL.md",
-        _render_skill(args.lang, meta),
-        dry_run=args.dry_run,
-        label=f"{dest.name}/skills/{tool_name}/SKILL.md",
-    )
+    if kind == "checker":
+        _remove_if_exists(
+            dest / "skills" / "SKILL.md", dry_run=args.dry_run, label=f"{dest.name}/skills/SKILL.md"
+        )
+        _write_or_diff(
+            dest / "skills" / tool_name / "SKILL.md",
+            _render_skill(args.lang, meta),
+            dry_run=args.dry_run,
+            label=f"{dest.name}/skills/{tool_name}/SKILL.md",
+        )
 
     sync_toml = _format_sync_toml(
-        org=org, spec_ref=spec_ref, lang=args.lang, meta=meta, managed_files=managed_files
+        org=org,
+        spec_ref=spec_ref,
+        lang=args.lang,
+        meta=meta,
+        managed_files=managed_files,
+        kind=kind,
     )
     _write_or_diff(
         dest / ".spec-sync.toml", sync_toml, dry_run=args.dry_run, label=f"{dest.name}/.spec-sync.toml"
@@ -278,7 +306,12 @@ def cmd_pull(args: argparse.Namespace) -> int:
 
     sync_cfg = tomllib.loads(sync_file.read_text(encoding="utf-8"))
     lang = sync_cfg["language"]
-    tool_name = sync_cfg.get("tool_name") or manifest["languages"][lang]["tool"]
+    resolved = _resolve_target(manifest, lang)
+    if resolved is None:
+        print(f"error: unknown target {lang!r} in {sync_file}", file=sys.stderr)
+        return 2
+    kind, meta = resolved
+    tool_name = sync_cfg.get("tool_name") or meta["tool"]
     changed = 0
 
     for rel in sync_cfg.get("managed_paths", []):
@@ -294,33 +327,34 @@ def cmd_pull(args: argparse.Namespace) -> int:
         ):
             changed += 1
 
-    skill_file = child / "skills" / tool_name / "SKILL.md"
-    if not skill_file.is_file():
-        skill_file = child / "skills" / "SKILL.md"
+    if kind == "checker":
+        skill_file = child / "skills" / tool_name / "SKILL.md"
+        if not skill_file.is_file():
+            skill_file = child / "skills" / "SKILL.md"
 
-    if skill_file.is_file():
-        skill_text = skill_file.read_text(encoding="utf-8")
-        for match in _SKILL_FENCE_RE.finditer(skill_text):
-            name = match.group("name").strip()
-            body = match.group("body").rstrip() + "\n"
-            if name == "SKILL.base.md":
-                if _write_or_diff(
-                    SKILLS_ROOT / "SKILL.base.md",
-                    body,
-                    dry_run=args.dry_run,
-                    label="pare-spec/skills/SKILL.base.md",
-                ):
-                    changed += 1
-            elif name == f"overlays/{lang}.md":
-                if _write_or_diff(
-                    SKILLS_ROOT / "overlays" / f"{lang}.md",
-                    body,
-                    dry_run=args.dry_run,
-                    label=f"pare-spec/skills/overlays/{lang}.md",
-                ):
-                    changed += 1
-            else:
-                pass
+        if skill_file.is_file():
+            skill_text = skill_file.read_text(encoding="utf-8")
+            for match in _SKILL_FENCE_RE.finditer(skill_text):
+                name = match.group("name").strip()
+                body = match.group("body").rstrip() + "\n"
+                if name == "SKILL.base.md":
+                    if _write_or_diff(
+                        SKILLS_ROOT / "SKILL.base.md",
+                        body,
+                        dry_run=args.dry_run,
+                        label="pare-spec/skills/SKILL.base.md",
+                    ):
+                        changed += 1
+                elif name == f"overlays/{lang}.md":
+                    if _write_or_diff(
+                        SKILLS_ROOT / "overlays" / f"{lang}.md",
+                        body,
+                        dry_run=args.dry_run,
+                        label=f"pare-spec/skills/overlays/{lang}.md",
+                    ):
+                        changed += 1
+                else:
+                    pass
 
     if changed == 0:
         print("No managed changes to pull.")
@@ -340,9 +374,15 @@ def cmd_mirror(args: argparse.Namespace) -> int:
 
         sync_cfg = tomllib.loads(sync_file.read_text(encoding="utf-8"))
         lang = sync_cfg["language"]
-        meta = manifest["languages"][lang]
+        resolved = _resolve_target(manifest, lang)
+        if resolved is None:
+            print(f"error: unknown target {lang!r} in {sync_file}", file=sys.stderr)
+            return 2
+        kind, meta = resolved
         tool_name = meta["tool"]
-        managed_files: list[str] = manifest["managed_files"]
+        managed_files: list[str] = (
+            manifest["producer_managed_files"] if kind == "producer" else manifest["managed_files"]
+        )
         spec_repo = sync_cfg.get("spec_repo", "").rstrip("/")
         org = spec_repo.split("/")[-2] if "/" in spec_repo else manifest["default_org"]
         ctx = _build_ctx(meta, org=org, spec_ref=spec_ref)
@@ -361,18 +401,24 @@ def cmd_mirror(args: argparse.Namespace) -> int:
 
             _sync_lang_workflows(child, meta, ctx, dry_run=args.dry_run)
 
-        _remove_if_exists(
-            child / "skills" / "SKILL.md", dry_run=args.dry_run, label=f"{child.name}/skills/SKILL.md"
-        )
-        _write_or_diff(
-            child / "skills" / tool_name / "SKILL.md",
-            _render_skill(lang, meta),
-            dry_run=args.dry_run,
-            label=f"{child.name}/skills/{tool_name}/SKILL.md",
-        )
+        if kind == "checker":
+            _remove_if_exists(
+                child / "skills" / "SKILL.md", dry_run=args.dry_run, label=f"{child.name}/skills/SKILL.md"
+            )
+            _write_or_diff(
+                child / "skills" / tool_name / "SKILL.md",
+                _render_skill(lang, meta),
+                dry_run=args.dry_run,
+                label=f"{child.name}/skills/{tool_name}/SKILL.md",
+            )
 
         sync_toml = _format_sync_toml(
-            org=org, spec_ref=spec_ref, lang=lang, meta=meta, managed_files=managed_files
+            org=org,
+            spec_ref=spec_ref,
+            lang=lang,
+            meta=meta,
+            managed_files=managed_files,
+            kind=kind,
         )
         _write_or_diff(
             sync_file, sync_toml, dry_run=args.dry_run, label=f"{child.name}/.spec-sync.toml"
