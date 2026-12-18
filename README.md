@@ -16,6 +16,7 @@ A boundary-first specification and template hub for the **`pare`** family of eco
 Modern ecosystems already have strong formatting, intra-file linting, and type/kernel checking. Yet AI-assisted and fast-moving codebases routinely pass strict linters while accumulating **cross-unit structural rot**: near-duplicate helpers across files, runtime import cycles, hollow or tautological tests, ad-hoc linter bypasses, unguarded OS mocks, and vacuous or bloated proofs.
 
 This specification operates as a **negative-space charter**:
+- **Assumptions & Positioning** (`spec/ASSUMPTIONS.md`): Toolchain positioning, trust and determinism guarantees, testing/family contracts, and external tooling policy.
 - **Strict Anti-Objectives & Core Contracts** (`spec/ANTI-OBJECTIVES.md`, `spec/ERGONOMICS-DRAFT.md`): Non-negotiable fences against duplicating existing tools, plus locked Rule ID, governance, and suppression visibility semantics.
 - **Loose Objectives** (`spec/OBJECTIVES-DRAFT.md`): Provisional candidate domains that must earn promotion empirically.
 

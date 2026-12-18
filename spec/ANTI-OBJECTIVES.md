@@ -15,7 +15,7 @@ These boundaries are **strict from v0.1**. Any rule proposal, PR, or child-tool 
 5. **No Nondeterminism or LLM-in-the-Loop Analysis.**
    Zero probabilistic scoring, zero API calls, zero embedded models. Given the same commit and config, output MUST be deterministic.
 6. **No Foreign Runtime Tax or Heavy Infrastructure.**
-   A Python user never installs Node/Rust; a Lean user never installs Python/Mathlib; a Go user never installs Docker or a background server. Every tool runs as a standalone native CLI.
+   A Python user never installs Node/Rust; a Lean user never installs Python/Mathlib; a Go user never installs Docker or a background server. Every core tool runs as a standalone CLI in its target ecosystem's native runtime (or, for query languages without a standalone runtime, a single zero-dependency host runtime), with zero mandatory third-party packages or background services. Any external producer or backend is strictly opt-in via a documented artifact/adapter contract and must degrade cleanly when absent (see `spec/ASSUMPTIONS.md`).
 7. **No Mandatory Configuration.**
    Every tool MUST run usefully with zero config files (`install && run`). Config exists strictly to tune sensible defaults or opt into stricter policies.
 8. **No Unverified Destructive Rewrites.**
