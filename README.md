@@ -17,6 +17,7 @@ Modern ecosystems already have strong formatting, intra-file linting, and type/k
 
 This specification operates as a **negative-space charter**:
 - **Assumptions & Positioning** (`spec/ASSUMPTIONS.md`): Toolchain positioning, trust and determinism guarantees, testing/family contracts, and external tooling policy.
+- **Testing & Producer Contracts** (`spec/TESTING.md`, `spec/PRODUCERS.md`): Explicit assertions, mutation/scale/branch-coverage/dogfood gates, and opt-in external producer/backend contracts (`pare-go-cover`, optional `sqlglot`).
 - **Strict Anti-Objectives & Core Contracts** (`spec/ANTI-OBJECTIVES.md`, `spec/ERGONOMICS-DRAFT.md`): Non-negotiable fences against duplicating existing tools, plus locked Rule ID, governance, and suppression visibility semantics.
 - **Loose Objectives** (`spec/OBJECTIVES-DRAFT.md`): Provisional candidate domains that must earn promotion empirically.
 
