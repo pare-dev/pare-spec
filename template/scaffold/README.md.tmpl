@@ -7,15 +7,15 @@ Deterministic, zero-config structural hygiene for **${label}**—part of the [`p
 
 ## Quick Start (Zero Config)
 
-\`\`\`bash
+```bash
 ${tool} check
-\`\`\`
+```
 
 ## Inline Suppressions
 
-\`\`\`text
+```text
 ${comment_prefix} pare: ignore dedup/similar-signature -- distinct domain operation
-\`\```
+```
 
 - Silencing **without** `-- <reason>` emits a **Strong Warning**.
 - Silencing **with** `-- <reason>` emits a **Weak Warning** with your rationale attached so debt is never silently buried.
