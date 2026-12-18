@@ -30,8 +30,8 @@ Everything below is a **working hypothesis**. Candidate rules, default threshold
 * `[candidate]` Deterministic AI smells (mock-dominated assertions, backward-slice dead setup, phantom pass-through wrappers).
 
 ### Area D: Platform-Aware Coverage Governance (`coverage/*` — Optional Capability)
-* `[seed]` `coverage/project-floor` & `coverage/file-floor` — Static AST evaluation of platform guards (`sys.platform`, `os.name`, `platform.system()` in Python; `//go:build` in Go; `#[cfg(target_os)]` in Rust; `process.platform` in TS) to mask inactive host branches against coverage artifacts. Cleanly omitted in `pare-lean` and `pare-sql`.
-* **Floor configuration & precedence:** `[rules.coverage]` supports `file_min`, global `line_floor` / `branch_floor` (and `project_min`), and per-glob `groups` in either inline (`groups = { "pkg/core/*" = 90.0 }`) or table (`[rules.coverage.groups]`) form. Effective per-file floor precedence is strictly: `file_min` > `groups` > global `line_floor` / `branch_floor`.
+* `[seed]` `coverage/project-floor` & `coverage/file-floor` — Static AST evaluation of platform guards (`sys.platform`, `os.name`, `platform.system()` in Python; `//go:build` in Go; `#[cfg(target_os)]` in Rust; `process.platform` in TS) to mask inactive host branches against coverage artifacts. `coverage/project-floor` covers both project-level line and branch floor checks. Cleanly omitted in `pare-lean` and `pare-sql`.
+* **Floor configuration & precedence:** `[rules.coverage]` supports `project_min` (shorthand project-wide floor applied to both line and branch coverage unless overridden by explicit `line_floor` / `branch_floor`), global `line_floor` / `branch_floor`, `file_min`, and per-glob `groups` in either inline (`groups = { "pkg/core/*" = 90.0 }`) or table (`[rules.coverage.groups]`) form. Effective per-file floor precedence is strictly: `file_min` > `groups` > global `line_floor` / `branch_floor` (falling back to `project_min`).
 * **Diagnostic flag (`--show-missing`):** Recommended CLI flag to print per-file missing line and branch numbers directly in human output without requiring shell post-processing.
 
 ### Area E: Verification-Gated Auto-Compression (`autofix` — Optional Capability)
@@ -45,6 +45,11 @@ Everything below is a **working hypothesis**. Candidate rules, default threshold
   * `[seed]` `python/invalid-dunder-all` (static AST export check)
 * **Lean candidates (`lean/*`):**
   * `[candidate]` `lean/silenced-non-validity` (`sorryAx`/custom axioms, signature `False`, `True` goals) + Area E compression rules.
+* **SQL mappings & extensions (`sql/*`):**
+  * `dag/*` — View and CTE dependency cycles (`dag/import-cycle`), layer violations, and transitive view/CTE dependency budgets across `.sql` files.
+  * `dedup/*` — Exact and near-duplicate CTEs and subqueries across queries/views (`dedup/exact-ast-clone`, `dedup/near-ast-clone`, `dedup/duplicate-symbol` for duplicate view/CTE names).
+  * `hygiene/*` — Static `CASE WHEN` / `WHERE` / `UNION` test-fixture branch checks, tautological predicates (`1 = 1`, `x = x`), and ad-hoc linter bypasses (`-- noqa`).
+  * Dialect config: `[languages.sql].dialect` defaults to `"ansi"` (covering common ANSI + Postgres/SQLite/DuckDB/Snowflake DDL/CTE/view syntax in the built-in stdlib walker, with dialect-specific syntax delegated to optional `sqlglot`).
 
 ## 2. AI-Agent Acceleration (Exploratory)
 

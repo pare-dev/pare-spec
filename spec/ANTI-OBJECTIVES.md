@@ -11,7 +11,7 @@ These boundaries are **strict from v0.1**. Any rule proposal, PR, or child-tool 
 3. **No Type Checking, Borrow Checking, or Kernel Re-Implementation.**
    Never build a parallel type inference engine or duplicate compiler diagnostics. Consume native ASTs, compiler metadata, or elaboration outputs only.
 4. **Minimal-Work Principle (Avoid Full Build / Test Execution).**
-   Do the least work possible to enforce an invariant. `check` MUST prefer static AST inspection and pre-generated artifacts (`coverage.json`, `.olean`, `coverprofile`) over invoking full test suites (`pytest`, `go test`, `cargo test`) or full-repo builds. Where compiler/elaboration work is unavoidable (e.g., in-memory elaboration of a target `.lean` file against cached `.olean`s), scope it to the minimal unit required.
+   Do the least work possible to enforce an invariant. `check` MUST prefer static AST inspection and pre-generated artifacts (`coverage.json`, `.olean`, `coverprofile`) over invoking full test suites (`pytest`, `go test`, `cargo test`) or full-repo builds. Where compiler/elaboration work is unavoidable (e.g., in-memory elaboration of a target `.lean` file against cached `.olean`s), scope it to the minimal unit required. For languages analysed inside a forced foreign runtime, tools perform strictly static analysis (no live runtime, engine, or database connections/execution).
 5. **No Nondeterminism or LLM-in-the-Loop Analysis.**
    Zero probabilistic scoring, zero API calls, zero embedded models. Given the same commit and config, output MUST be deterministic.
 6. **No Foreign Runtime Tax or Heavy Infrastructure.**
