@@ -79,7 +79,8 @@ Silencing an issue NEVER makes it vanish silently by default:
 
 - **Exit codes:** `0` pass (errors = 0), `1` policy violation (errors > 0), `2` config/invocation/runtime error.
 - **Recommended CLI ergonomics:**
-  - `--show-missing` prints per-file missing line/branch numbers directly in human output without shell post-processing.
+  - Whenever a coverage report is ingested (`--coverage`), implementations MUST emit a concise per-file coverage summary (lines, regions where supported, branches, plus uncovered line numbers for any file below 100%) **by default**—never behind an opt-in flag—in both text output and the JSON report so shortfalls are immediately visible.
+  - `--show-missing` remains supported as a compatible explicit flag to display per-file missing line/branch numbers directly in human output without shell post-processing.
   - `pare-<lang> skill install [--dest <path>] [--dry-run]` installs the bundled `SKILL.md` to `~/.gemini/config/skills/pare-<lang>/SKILL.md` by default, using atomic overwrite safe on Windows and POSIX and skipping writes when content is unchanged (`skip_if_unchanged`).
 - **Canonical JSON Envelope (`--format json`):**
 ```json
