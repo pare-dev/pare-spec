@@ -43,8 +43,12 @@ Everything below is a **working hypothesis**. Candidate rules, default threshold
   * `[seed]` `python/killpg-without-create`
   * `[seed]` `python/unstubbed-termios-tty`
   * `[seed]` `python/invalid-dunder-all` (static AST export check)
-* **Lean candidates (`lean/*`):**
-  * `[candidate]` `lean/silenced-non-validity` (`sorryAx`/custom axioms, signature `False`, `True` goals) + Area E compression rules.
+* **Rust mappings (`rust/*`):**
+  * `dag/*` — Intra-crate module `use` cycles, layer violations, and transitive import budgets (since Rust forbids crate-level cycles at compile time).
+  * `hygiene/*` — Recognizes `#[test]`, `assert!`, `assert_eq!`, `assert_ne!`, and `#[should_panic]` for `hygiene/assertionless-test`, and flags blanket/undocumented `#[allow(clippy::all)]` / `#[allow(...)]` under `hygiene/ad-hoc-bypass`.
+* **Lean mappings & candidates (`lean/*`):**
+  * `dag/*` — Module `import` cycles, layer violations, and transitive import budgets across `.lean` files.
+  * `hygiene/*` — Uses `-- pare:` inline directives; `[candidate]` `lean/silenced-non-validity` (`sorry`, `admit`, `sorryAx`/custom axioms, vacuous `False`-hypothesis / `True`-goal theorem signatures) + Area E kernel-verified compression rules.
 * **SQL mappings & extensions (`sql/*`):**
   * `dag/*` — View and CTE dependency cycles (`dag/import-cycle`), layer violations, and transitive view/CTE dependency budgets across `.sql` files.
   * `dedup/*` — Exact and near-duplicate CTEs and subqueries across queries/views (`dedup/exact-ast-clone`, `dedup/near-ast-clone`, `dedup/duplicate-symbol` for duplicate view/CTE names).

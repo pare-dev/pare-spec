@@ -17,6 +17,7 @@ Each repository MUST include automated meta-tests and conformance tests enforcin
 - **Zero coverage bypasses in `src`:** Forbid `# pragma: no cover` or language-equivalent coverage exclusions inside core `src`.
 - **Rule ID and metadata parity:** Verify that rule IDs, versions, capabilities, and CLI/config metadata stay in exact parity across manifests (`pyproject.toml`, `go.mod`, `Cargo.toml`, `package.json`, `.spec-sync.toml`), docs, changelogs, and `pare-spec`.
 - **Conformance fixtures:** Verify language-agnostic good/bad fixtures from `conformance/` in each child repo's native `tests/conformance/` suite.
+- **Optional-dependency fallback isolation:** Any tool supporting an optional external backend (such as `sqlglot` in `pare-sql`) MUST test both paths deterministically—with the optional backend present and with it isolated/absent—to guarantee clean degradation without implicit environment assumptions.
 
 ## Mutation Testing
 
