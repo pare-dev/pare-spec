@@ -43,7 +43,7 @@ Scale and memory tests are **correctness tests**, not optional benchmarks, and a
 
 ## Branch Coverage and Dogfood Gate
 
-- **100% branch coverage on the checker:** CI MUST enforce 100% branch coverage on the checker's own source code (using native branch coverage or the language's branch-coverage producer). For Rust (`pare-rs`), `cargo llvm-cov --branch` requires `+nightly` (`-Z coverage-options=branch`), so Rust repos should keep `stable` for `fmt`/`clippy`/`test` and invoke `cargo +nightly llvm-cov --branch` for branch-coverage gating.
+- **100% branch coverage on the checker:** CI MUST enforce 100% branch coverage on the checker's own source code (using native branch coverage or the language's branch-coverage producer). For Rust (`pare-rs`), `cargo llvm-cov --branch` requires `+nightly` (`-Z coverage-options=branch`), so Rust repos should keep `make cover` on `stable` for line coverage and use `make cover-branch` on `+nightly` for branch coverage.
 - **Dogfood `0/0/0` gate:** When a tool is implemented in its own target language (e.g., `pare-py`, `pare-go`, `pare-rs`, `pare-ts`, `pare-lean`), its `make check` MUST end by running `pare-<lang> check` against itself and passing with **`0` errors, `0` strong warnings, and `0` weak warnings**. For tools implemented in a host language (e.g., `pare-sql` written in Python, since SQL cannot dogfood itself), `make check` MUST enforce the `0/0/0` gate on the implementation using the host language's checker (e.g., `pare-py check`) alongside `pare-sql check` on its SQL fixture corpus.
 
 Example `pare-go` `make check` pipeline:

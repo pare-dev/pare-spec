@@ -4,12 +4,12 @@ A boundary-first specification and template hub for the **`pare`** family of eco
 
 | Tool | Language | Native Primitives | Status |
 | :--- | :--- | :--- | :--- |
-| `pare-py` | Python | `ast`, `tokenize`, `coverage.json` | Active (Next) |
+| `pare-py` | Python | `ast`, `tokenize`, `coverage.json` | v0.1.x |
 | `pare-lean` | Lean 4 | `Lean.Elab.runFrontend`, `InfoTree`, `Expr` | Planned |
-| `pare-go` | Go | `go/ast`, `go/parser`, `coverprofile` | Planned |
-| `pare-rs` | Rust | `syn`, `cargo metadata`, `cargo llvm-cov` | Planned |
-| `pare-ts` | TypeScript | TypeScript Compiler API, V8/Istanbul | Planned |
-| `pare-sql` | SQL | SQL AST parser, static branch fixtures | Planned |
+| `pare-go` | Go | `go/ast`, `go/parser`, `coverprofile` | v0.1.x |
+| `pare-rs` | Rust | `syn`, `cargo metadata`, `cargo llvm-cov` | v0.1.x |
+| `pare-ts` | TypeScript | TypeScript Compiler API, V8/Istanbul | v0.1.x |
+| `pare-sql` | SQL | SQL AST parser, static branch fixtures | v0.1.x |
 
 ## Core Premise
 
